@@ -17,12 +17,17 @@ A skeleton, nothing to use yet. Phase 1 builds the repository, the gate and the
 way to run it. Learning tasks come in later phases; the
 [roadmap](docs/roadmap.md) lists them.
 
+![The roadmap in seven phases, drawn as a sunflower from seed to bloom](docs/visuals/roadmap.png)
+
 ## The principle
 
-Decide in code, phrase in the model. A checker, a filter or a scheduler gives
-the same answer every time, so Phyllon uses one wherever it can. The model
-phrases checked building blocks, such as a verified hint or a stored method, and
-does not invent them.
+Decide in code, phrase in the model.
+
+![How a sheet comes about: the student asks, the AI client turns the wish into tool calls, and Phyllon finds, combines, generates, checks and renders the tasks](docs/visuals/decide-in-code.png)
+
+A checker, a filter or a scheduler gives the same answer every time, so Phyllon
+uses one wherever it can. The model phrases checked building blocks, such as a
+verified hint or a stored method, and does not invent them.
 
 ## Quickstart
 
