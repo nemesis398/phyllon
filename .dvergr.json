@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "gate": [
+    "cargo fmt --all --check",
+    "cargo clippy --quiet --all-targets --locked -- -D warnings",
+    "cargo test --quiet --locked"
+  ]
+}
