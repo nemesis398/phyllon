@@ -81,8 +81,9 @@ agent does.
 16. **Add a sign-off only when the person who directs you has told you to
     commit.** Then add that person's `Signed-off-by:` line and your own
     `Co-Authored-By:` trailer. That person reviews the pull request before it
-    merges, because the sign-off is a certification only a human can make. See
-    [CONTRIBUTING.md](CONTRIBUTING.md).
+    merges, because the sign-off is a certification only a human can make. A
+    commit by the maintainer's GitHub App, `nemesis398-keys`, carries the
+    maintainer's sign-off and no other. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Where things live
 
