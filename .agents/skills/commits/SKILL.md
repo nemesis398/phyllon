@@ -93,9 +93,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Jane Doe <jane@example.com>
 ```
 
-The sign-off must equal the commit's author name and email. Check the branch as
-CI does, and repair a commit that fails with `git commit --amend -s` or
-`git rebase --signoff main`:
+The sign-off must equal the commit's author name and email. Only a commit by the
+maintainer's GitHub App, `nemesis398-keys`, carries the maintainer's sign-off
+instead, and no other. Check the branch as CI does, and repair a commit that
+fails with `git commit --amend -s` or `git rebase --signoff main`:
 
 ```sh
 scripts/ci/check-signoff.sh main HEAD

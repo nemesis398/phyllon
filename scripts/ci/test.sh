@@ -55,6 +55,10 @@ in_ci=""
 # The identity Dependabot commits with.
 bot_name='dependabot[bot]'
 bot_email='49699333+dependabot[bot]@users.noreply.github.com'
+# The identity the maintainer's GitHub App commits with, and the maintainer's.
+app_name='nemesis398-keys[bot]'
+app_email='374289239+nemesis398-keys[bot]@users.noreply.github.com'
+maintainer='Mika Böhme <mika@familieboehme.com>'
 
 run_title() {
 	status=0
@@ -323,6 +327,142 @@ the_dependabot_name_with_another_email_fails() {
 	pr_author="$bot_name" in_ci=true
 	run_signoff "$base" "$(rev HEAD)"
 	expect_status 1
+}
+
+# The maintainer's app opens the pull requests of AI agents. It cannot certify
+# anything, so its commits carry the maintainer's sign-off and no other.
+an_app_commit_with_the_maintainers_signoff_passes() {
+	new_repo
+	local base
+	base="$(rev HEAD)"
+	commit_as "$app_name" "$app_email" "feat: one" \
+		"Signed-off-by: $maintainer
+Co-authored-by: An Agent <agent@example.com>"
+	pr_author="$app_name" in_ci=true
+	run_signoff "$base" "$(rev HEAD)"
+	expect_status 0
+}
+
+# A trailer folded over two lines is one sign-off, as for everybody else.
+an_app_commit_with_a_folded_signoff_passes() {
+	new_repo
+	local base
+	base="$(rev HEAD)"
+	commit_as "$app_name" "$app_email" "feat: one" \
+		"Signed-off-by: ${maintainer% *}
+  ${maintainer##* }"
+	pr_author="$app_name" in_ci=true
+	run_signoff "$base" "$(rev HEAD)"
+	expect_status 0
+}
+
+# Runs the check on one commit by the app with the message body $1, in a pull
+# request by the app, and expects it to fail and to say what was expected.
+expect_app_body_fails() {
+	new_repo
+	local base
+	base="$(rev HEAD)"
+	commit_as "$app_name" "$app_email" "feat: one" "$1"
+	pr_author="$app_name" in_ci=true
+	run_signoff "$base" "$(rev HEAD)"
+	expect_status 1
+	expect_out "$(rev HEAD)"
+	expect_out "expected: exactly one Signed-off-by: $maintainer"
+}
+
+an_app_commit_without_a_signoff_fails_and_says_what_was_expected() {
+	expect_app_body_fails ""
+	expect_app_body_fails "Signed-off-by:"
+	# Not a trailer, because text follows it.
+	expect_app_body_fails "Signed-off-by: $maintainer
+
+More text after it."
+}
+
+an_app_commit_with_its_own_signoff_fails() {
+	expect_app_body_fails "Signed-off-by: $app_name <$app_email>"
+}
+
+an_app_commit_with_two_signoffs_fails() {
+	local other
+	for other in " $app_name <$app_email>" " Ada Lovelace <ada@example.com>" \
+		" $maintainer" ""; do
+		expect_app_body_fails "Signed-off-by: $maintainer
+Signed-off-by:$other"
+		expect_out "found:    2 sign-offs"
+		expect_app_body_fails "Signed-off-by:$other
+Signed-off-by: $maintainer"
+		expect_out "found:    2 sign-offs"
+	done
+}
+
+an_app_commit_with_a_similar_signoff_fails() {
+	local name="${maintainer% *}" email="${maintainer##* }" similar
+	for similar in "$name <mika@example.com>" "Mika Boehme $email" \
+		"mika böhme $email" "$name" "$email" "$maintainer (reviewed)" \
+		"x $maintainer"; do
+		expect_app_body_fails "Signed-off-by: $similar"
+	done
+}
+
+# Anyone can write the app's identity into a commit, and the maintainer's
+# sign-off with it; only GitHub decides who opened the pull request.
+an_app_commit_in_another_pull_request_fails() {
+	local base
+	for pr_author in nemesis398 nemesis398-keys "$bot_name" ""; do
+		new_repo
+		base="$(rev HEAD)"
+		commit_as "$app_name" "$app_email" "feat: one" "Signed-off-by: $maintainer"
+		run_signoff "$base" "$(rev HEAD)"
+		expect_status 1
+		expect_out "$(rev HEAD)"
+		expect_out "in a pull request by $app_name"
+		# Nor does the app's own sign-off help there.
+		commit_as "$app_name" "$app_email" "feat: two" \
+			"Signed-off-by: $app_name <$app_email>"
+		run_signoff "$(rev HEAD^)" "$(rev HEAD)"
+		expect_status 1
+	done
+}
+
+# Only the app's own identity may carry the maintainer's sign-off, not anyone
+# who takes its name or its address, and not a person.
+the_maintainers_signoff_on_another_authors_commit_fails() {
+	local author base
+	for author in "$app_name <someone@example.com>" "Ada Lovelace <$app_email>" \
+		"nemesis398-keys <$app_email>" "Ada Lovelace <ada@example.com>" \
+		"$bot_name <$bot_email>"; do
+		new_repo
+		base="$(rev HEAD)"
+		author="${author%>}"
+		commit_as "${author% <*}" "${author##*<}" "feat: one" \
+			"Signed-off-by: $maintainer"
+		pr_author="$app_name" in_ci=true
+		run_signoff "$base" "$(rev HEAD)"
+		expect_status 1
+		expect_out "$(rev HEAD)"
+	done
+}
+
+# In the app's pull request a person signs off as anywhere else.
+a_human_commit_in_an_app_pull_request_needs_its_own_signoff() {
+	new_repo
+	local base app signed
+	base="$(rev HEAD)"
+	commit_as "$app_name" "$app_email" "feat: one" "Signed-off-by: $maintainer"
+	app="$(rev HEAD)"
+	commit_as "Ada Lovelace" ada@example.com "fix: two" \
+		"Signed-off-by: Ada Lovelace <ada@example.com>"
+	signed="$(rev HEAD)"
+	pr_author="$app_name" in_ci=true
+	run_signoff "$base" "$signed"
+	expect_status 0
+	commit_as "Ada Lovelace" ada@example.com "fix: three" ""
+	run_signoff "$base" "$(rev HEAD)"
+	expect_status 1
+	expect_out "$(rev HEAD)"
+	expect_no_out "$app"
+	expect_no_out "$signed"
 }
 
 # In CI a missing author would silently drop the exemption check's input.
@@ -2405,6 +2545,15 @@ tests=(
 	a_bot_commit_without_a_pull_request_author_fails
 	a_human_commit_in_a_bot_pull_request_needs_a_signoff
 	the_dependabot_name_with_another_email_fails
+	an_app_commit_with_the_maintainers_signoff_passes
+	an_app_commit_with_a_folded_signoff_passes
+	an_app_commit_without_a_signoff_fails_and_says_what_was_expected
+	an_app_commit_with_its_own_signoff_fails
+	an_app_commit_with_two_signoffs_fails
+	an_app_commit_with_a_similar_signoff_fails
+	an_app_commit_in_another_pull_request_fails
+	the_maintainers_signoff_on_another_authors_commit_fails
+	a_human_commit_in_an_app_pull_request_needs_its_own_signoff
 	a_missing_pull_request_author_in_ci_fails
 	a_merge_commit_is_skipped_and_its_commits_are_checked
 	a_signed_branch_with_an_unsigned_merge_passes

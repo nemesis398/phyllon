@@ -23,6 +23,10 @@ An agent may add the sign-off of the person who directs it, only on that
 person's instruction, and the agent is credited with a `Co-Authored-By:`
 trailer. That person reviews the pull request before it merges.
 
+The maintainer's GitHub App, `nemesis398-keys`, opens pull requests of AI agents
+and cannot certify anything itself, so CI accepts its commits only in a pull
+request the app opened and with exactly one sign-off, the maintainer's.
+
 ## Pull requests
 
 - One concern per pull request.
