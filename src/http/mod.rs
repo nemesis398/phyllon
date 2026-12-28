@@ -4,6 +4,7 @@ pub mod headers;
 
 use axum::Router;
 use axum::extract::State;
+use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -88,11 +89,15 @@ pub fn source_url(configured: Option<&str>, build: &BuildInfo) -> String {
 /// All routes, a 404 fallback, and the security layers around them.
 ///
 /// `/healthz` answers 200 without touching the database. `/readyz` answers 200
-/// or 503 depending on [`db::ready`]. Both answer HEAD too.
+/// or 503 depending on [`db::ready`]. Both answer HEAD too, and every answer of
+/// the two routes, the 405 for other methods included, carries
+/// `Cache-Control: no-store`.
 pub fn router(state: AppState) -> Router {
+    let no_store =
+        SetResponseHeaderLayer::overriding(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     let routes = Router::new()
-        .route("/healthz", get(healthz))
-        .route("/readyz", get(readyz))
+        .route("/healthz", get(healthz).layer(no_store.clone()))
+        .route("/readyz", get(readyz).layer(no_store))
         .merge(web::routes())
         .fallback(web::not_found)
         .with_state(state);

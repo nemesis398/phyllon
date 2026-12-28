@@ -92,6 +92,16 @@ mod support {
             assert_eq!(values, [value], "{name} on {context}");
         }
     }
+
+    /// Asserts that `response` carries exactly one `Cache-Control: no-store`.
+    pub fn assert_not_stored(response: &Response<Body>, context: &str) {
+        let values: Vec<_> = response
+            .headers()
+            .get_all(axum::http::header::CACHE_CONTROL)
+            .iter()
+            .collect();
+        assert_eq!(values, ["no-store"], "Cache-Control on {context}");
+    }
 }
 use support::*;
 
@@ -103,6 +113,22 @@ async fn healthz_answers_200() {
 
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(text(response).await, "ok\n");
+}
+
+#[tokio::test]
+async fn healthz_is_not_stored() {
+    let app = router(unreachable_state("healthz_not_stored"));
+
+    let cases = [
+        (Method::GET, StatusCode::OK),
+        (Method::HEAD, StatusCode::OK),
+        (Method::POST, StatusCode::METHOD_NOT_ALLOWED),
+    ];
+    for (method, status) in cases {
+        let response = send(&app, method.clone(), "/healthz").await;
+        assert_eq!(response.status(), status, "{method} /healthz");
+        assert_not_stored(&response, &format!("{method} /healthz"));
+    }
 }
 
 #[tokio::test]
@@ -124,6 +150,22 @@ async fn readyz_is_503_when_the_database_is_unreachable() {
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(text(response).await, "database unavailable\n");
+}
+
+#[tokio::test]
+async fn readyz_is_not_stored() {
+    let app = router(unreachable_state("readyz_not_stored"));
+
+    let cases = [
+        (Method::GET, StatusCode::SERVICE_UNAVAILABLE),
+        (Method::HEAD, StatusCode::SERVICE_UNAVAILABLE),
+        (Method::POST, StatusCode::METHOD_NOT_ALLOWED),
+    ];
+    for (method, status) in cases {
+        let response = send(&app, method.clone(), "/readyz").await;
+        assert_eq!(response.status(), status, "{method} /readyz");
+        assert_not_stored(&response, &format!("{method} /readyz"));
+    }
 }
 
 #[tokio::test]
@@ -316,5 +358,6 @@ async fn readyz_is_200_with_a_database() {
     let response = send(&app, Method::GET, "/readyz").await;
 
     assert_eq!(response.status(), StatusCode::OK);
+    assert_not_stored(&response, "GET /readyz with a database");
     assert_eq!(text(response).await, "ok\n");
 }
