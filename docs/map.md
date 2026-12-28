@@ -145,7 +145,8 @@ running version is offered.
 - `AppError` has one variant, and its response says nothing about the cause, so
   no internal detail reaches a client.
 - `/healthz` does not touch the database. `/readyz` answers 200 or 503 from
-  `db::ready`. Both answer `HEAD` too.
+  `db::ready`. Both answer `HEAD` too. Every answer of `/healthz` and `/readyz`
+  carries `Cache-Control: no-store`, the 503 included.
 - Cookie and bearer authentication never share a route. The phase 1 design asks
   for separate routers for the web UI and for `/mcp` and `/mcp/admin` (section
   "Doors phase 1 keeps open"), so the web routes and the MCP routes of phase 2
